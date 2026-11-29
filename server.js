@@ -129,9 +129,18 @@ async function disconnect() {
   if (state !== 'offline') setState('offline');
 }
 
+// Terima URL live TikTok (https://www.tiktok.com/@nama/live), teks share, @nama, atau nama.
+function parseUsername(input) {
+  const s = String(input || '').trim();
+  const url = s.match(/(?:https?:\/\/)?(?:[\w-]+\.)?tiktok\.com\/@([A-Za-z0-9._]{1,24})/i);
+  if (url) return url[1];
+  if (/tiktok\.com/i.test(s)) return ''; // URL tanpa @nama, mis. tautan pendek vm.tiktok.com
+  return s.replace(/^@/, '');
+}
+
 app.post('/api/connect', async (req, res) => {
-  const username = String(req.body?.username || '').trim().replace(/^@/, '');
-  if (!username) return res.status(400).json({ error: 'Username TikTok wajib diisi.' });
+  const username = parseUsername(req.body?.username);
+  if (!username) return res.status(400).json({ error: 'Tempel URL live TikTok atau username-nya.' });
   if (!/^[A-Za-z0-9._]{1,24}$/.test(username)) {
     return res.status(400).json({ error: 'Username tidak valid (huruf, angka, titik, underscore).' });
   }
@@ -148,11 +157,12 @@ app.post('/api/connect', async (req, res) => {
   conn = c;
 
   c.on(WebcastEvent.CHAT, (msg) => {
-    if (conn !== c || !msg.comment) return;
+    // tiktok-live-connector 2.5.x: teks chat di msg.content, handle di user.displayId.
+    if (conn !== c || !msg.content) return;
     broadcast('chat', {
-      user: msg.user?.uniqueId || '',
-      nickname: msg.user?.nickname || msg.user?.uniqueId || '',
-      text: msg.comment,
+      user: msg.user?.displayId || msg.user?.uniqueId || '',
+      nickname: msg.user?.nickname || msg.user?.displayId || '',
+      text: msg.content,
     });
   });
 
@@ -180,13 +190,20 @@ app.post('/api/connect', async (req, res) => {
       conn = null;
       setState('offline');
     }
+    // Pesan library berbahasa Inggris; terjemahkan yang sering muncul.
     const msg = String(err?.message || err);
-    const reason =
-      err instanceof UserOfflineError
-        ? `@${username} sedang tidak live.`
-        : /Room ID/i.test(msg)
-          ? `@${username} tidak ditemukan atau sedang tidak live.`
-          : `Gagal konek: ${msg}`;
+    let reason;
+    if (err instanceof UserOfflineError || /not online|isn't online/i.test(msg)) {
+      reason = `@${username} sedang tidak live.`;
+    } else if (/Room ID/i.test(msg)) {
+      reason = `@${username} tidak ditemukan atau sedang tidak live.`;
+    } else if (/too many connections|rate.?limit/i.test(msg)) {
+      reason = 'Terlalu banyak percobaan koneksi. Tunggu sebentar, lalu coba lagi.';
+    } else if (/fetch failed|ENOTFOUND|ECONN|ETIMEDOUT|timed? out/i.test(msg)) {
+      reason = 'Tidak bisa menghubungi TikTok. Periksa koneksi internet lalu coba lagi.';
+    } else {
+      reason = `Gagal menyambung: ${msg}`;
+    }
     res.status(502).json({ error: reason });
   }
 });

@@ -161,6 +161,13 @@ try {
   });
   ok(rejected.status === 400, 'Format selain gambar ditolak');
 
+  const badUrl = await fetch(`${base}/api/connect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'https://www.tiktok.com/live' }),
+  });
+  ok(badUrl.status === 400, 'URL live tanpa username ditolak');
+
   const saved = await (await fetch(`${base}/api/settings`)).json();
   ok(saved.background === uploaded.background, 'Settings memakai background hasil upload');
 } finally {

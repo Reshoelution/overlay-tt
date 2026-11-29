@@ -9,7 +9,7 @@ npm install
 npm start
 ```
 
-Buka http://localhost:3000.
+Buka http://localhost:3000, tempel URL live atau username TikTok, klik **Sambungkan** — chat live langsung tampil di panel.
 
 ## Jalankan versi aplikasi (Electron)
 
@@ -35,9 +35,9 @@ Hasil: `dist/OverlayTT-win32-x64/OverlayTT.exe`. Data aplikasi (settings + backg
 
 ## Pakai di OBS
 
-1. Isi username TikTok yang sedang live, klik **Sambungkan**.
+1. Tempel URL live TikTok (mis. `https://www.tiktok.com/@namamu/live`) atau username-nya, klik **Sambungkan**.
 2. Atur background, ukuran, font, jumlah chat, posisi, dan TTS. Centang **Background transparan** untuk tanpa gambar.
-3. Di OBS: **Sources → + → Browser**, tempel URL yang tampil di panel (mis. `http://localhost:3000/overlay`), ukuran 1080×1920 (atau sesuai kanvas).
+3. Di OBS: **Sources → + → Browser**, tempel `http://localhost:3000/overlay`, ukuran 1080×1920 (atau sesuai kanvas).
 4. Belum live? Klik **Mulai chat contoh** untuk mengatur tampilan dan TTS.
 
 ## Catatan

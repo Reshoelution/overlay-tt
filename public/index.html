@@ -88,19 +88,23 @@
     font-size: 13px;
   }
   .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
-  .urlrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .urlrow code {
-    flex: 1;
-    min-width: 220px;
-    padding: 9px 11px;
+  .chatlog {
+    margin-top: 14px;
+    padding: 10px 12px;
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
     border-radius: 9px;
     background: #0b0c10;
-    border: 1px solid var(--line);
-    color: var(--cyan);
-    font-size: 13px;
-    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.45;
   }
-  .urlrow a { color: var(--cyan); font-size: 13px; }
+  .chatlog:empty::before {
+    content: "Chat live akan muncul di sini.";
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .chatlog b { color: var(--cyan); margin-right: 6px; }
   .bgrow { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
   #bgPreview { max-height: 72px; max-width: 160px; border-radius: 8px; border: 1px solid var(--line); }
   .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin-bottom: 12px; }
@@ -117,12 +121,13 @@
   <section>
     <h2>1. Sambungkan live</h2>
     <form id="connectForm" class="row">
-      <input id="username" type="text" placeholder="username TikTok, mis. @namakamu" autocomplete="off">
+      <input id="username" type="text" placeholder="Tempel URL live atau @username TikTok" autocomplete="off">
       <button id="connectBtn" type="submit">Sambungkan</button>
       <button id="disconnectBtn" class="ghost" type="button" hidden>Putuskan</button>
     </form>
     <p id="status" class="status">Offline</p>
     <p id="error" class="error" hidden></p>
+    <div id="chatlog" class="chatlog" aria-live="polite"></div>
   </section>
 
   <section>
@@ -144,7 +149,7 @@
       <input id="background" type="file" accept="image/*">
     </label>
     <div class="bgrow">
-      <img id="bgPreview" alt="Preview background" hidden>
+      <img id="bgPreview" alt="Pratinjau background" hidden>
     </div>
   </section>
 
@@ -164,14 +169,8 @@
   </section>
 
   <section>
-    <h2>4. Overlay untuk OBS / desktop</h2>
-    <p class="hint">Di OBS: Sources → + → Browser, tempel URL ini, ukuran 1080×1920 (atau sesuai kanvas).</p>
-    <div class="urlrow">
-      <code id="overlayUrl"></code>
-      <button id="copyBtn" class="ghost" type="button">Salin</button>
-      <a id="openLink" href="/overlay" target="_blank">Buka preview</a>
-    </div>
-    <p class="hint" style="margin-top:12px">Belum live? Pakai chat contoh untuk mengatur tampilan dan TTS.</p>
+    <h2>4. Chat contoh & overlay desktop</h2>
+    <p class="hint">Belum live? Pakai chat contoh untuk mengatur tampilan dan TTS.</p>
     <button id="demoBtn" class="ghost" type="button">Mulai chat contoh</button>
     <div id="desktopBlock" class="desktop" hidden>
       <p class="hint">Jendela overlay desktop transparan dan selalu di atas: geser dengan mouse, ubah ukuran lewat sudut kanan bawah.</p>
@@ -264,13 +263,14 @@
     $('connectBtn').hidden = s.state !== 'offline';
     $('disconnectBtn').hidden = s.state === 'offline';
     $('demoBtn').textContent = s.demo ? 'Hentikan chat contoh' : 'Mulai chat contoh';
+    if (s.state === 'connecting') $('chatlog').replaceChildren();
   }
 
   $('connectForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     hideError();
     const username = $('username').value.trim();
-    if (!username) return showError('Isi username TikTok dulu.');
+    if (!username) return showError('Tempel URL live atau username TikTok dulu.');
     $('connectBtn').disabled = true;
     $('connectBtn').textContent = 'Menyambungkan…';
     const r = await fetch('/api/connect', {
@@ -295,19 +295,16 @@
     renderStatus(await r.json());
   });
 
-  const overlayUrl = location.origin + '/overlay';
-  $('overlayUrl').textContent = overlayUrl;
-  $('openLink').href = overlayUrl;
-
-  $('copyBtn').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(overlayUrl);
-      $('copyBtn').textContent = 'Tersalin!';
-      setTimeout(() => { $('copyBtn').textContent = 'Salin'; }, 1500);
-    } catch {
-      showError('Gagal menyalin, salin manual dari kotak URL.');
-    }
-  });
+  function addChat(m) {
+    const el = document.createElement('div');
+    const name = document.createElement('b');
+    name.textContent = m.nickname || m.user;
+    el.append(name, m.text);
+    const log = $('chatlog');
+    log.append(el);
+    while (log.children.length > 50) log.firstElementChild.remove();
+    log.scrollTop = log.scrollHeight;
+  }
 
   fetch('/api/settings').then((r) => r.json()).then(fill);
   fetch('/api/status').then((r) => r.json()).then(renderStatus);
@@ -317,6 +314,7 @@
     const { type, data } = JSON.parse(e.data);
     if (type === 'status') renderStatus(data);
     else if (type === 'settings') fill(data);
+    else if (type === 'chat') addChat(data);
   };
 
   if (window.overlayApp?.isElectron) {

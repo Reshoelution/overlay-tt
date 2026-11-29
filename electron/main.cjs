@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, shell, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -71,6 +71,47 @@ function scheduleSave() {
       fs.writeFileSync(stateFile(), JSON.stringify(overlayState));
     } catch {}
   }, 300);
+}
+
+// Menu bawaan Electron berbahasa Inggris; ganti dengan label Indonesia.
+function createMenu() {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { label: 'Berkas', submenu: [{ role: 'quit', label: 'Keluar' }] },
+      {
+        label: 'Ubah',
+        submenu: [
+          { role: 'undo', label: 'Batalkan' },
+          { role: 'redo', label: 'Ulangi' },
+          { type: 'separator' },
+          { role: 'cut', label: 'Potong' },
+          { role: 'copy', label: 'Salin' },
+          { role: 'paste', label: 'Tempel' },
+          { role: 'selectAll', label: 'Pilih semua' },
+        ],
+      },
+      {
+        label: 'Tampilan',
+        submenu: [
+          { role: 'reload', label: 'Muat ulang' },
+          { role: 'toggleDevTools', label: 'Alat pengembang' },
+          { type: 'separator' },
+          { role: 'resetZoom', label: 'Ukuran normal' },
+          { role: 'zoomIn', label: 'Perbesar' },
+          { role: 'zoomOut', label: 'Perkecil' },
+          { type: 'separator' },
+          { role: 'togglefullscreen', label: 'Layar penuh' },
+        ],
+      },
+      {
+        label: 'Jendela',
+        submenu: [
+          { role: 'minimize', label: 'Perkecil' },
+          { role: 'close', label: 'Tutup' },
+        ],
+      },
+    ]),
+  );
 }
 
 function createPanelWindow() {
@@ -188,6 +229,7 @@ async function start() {
   baseUrl = `http://127.0.0.1:${port}`;
   loadState();
   clampToScreen();
+  createMenu();
 
   const panel = createPanelWindow();
   const overlay = createOverlayWindow();
