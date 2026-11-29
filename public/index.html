@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlay TT — Panel</title>
+<style>
+  :root {
+    --bg: #0e0f13;
+    --card: #171920;
+    --line: #262a35;
+    --text: #e9eaf0;
+    --muted: #8a90a3;
+    --accent: #fe2c55;
+    --cyan: #25f4ee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 16px 64px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 26px; }
+  h1 span { color: var(--accent); }
+  .sub { margin: 4px 0 24px; color: var(--muted); }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  h2 { margin: 0 0 14px; font-size: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    margin-top: 5px;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #0b0c10;
+    color: var(--text);
+    font: inherit;
+  }
+  input:focus, select:focus { outline: 2px solid var(--cyan); outline-offset: 1px; }
+  input[type="file"] { margin-top: 6px; color: var(--muted); font-size: 13px; }
+  button {
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .55; cursor: wait; }
+  button.ghost { background: #232634; color: var(--text); font-weight: 500; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .row input[type="text"] { flex: 1; min-width: 200px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .status {
+    display: inline-block;
+    margin: 12px 0 0;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #232634;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .status[data-state="connected"] { background: rgba(254, 44, 85, .15); color: var(--accent); }
+  .status[data-state="connecting"] { background: rgba(37, 244, 238, .12); color: var(--cyan); }
+  .error {
+    margin: 10px 0 0;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: rgba(254, 44, 85, .12);
+    color: #ff8fa3;
+    font-size: 13px;
+  }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .urlrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .urlrow code {
+    flex: 1;
+    min-width: 220px;
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: #0b0c10;
+    border: 1px solid var(--line);
+    color: var(--cyan);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .urlrow a { color: var(--cyan); font-size: 13px; }
+  .bgrow { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  #bgPreview { max-height: 72px; max-width: 160px; border-radius: 8px; border: 1px solid var(--line); }
+  .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin-bottom: 12px; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .desktop { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .desktop .row { align-items: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Overlay <span>TT</span></h1>
+  <p class="sub">Live chat TikTok ringan untuk OBS — tanpa buka TikTok Studio.</p>
+
+  <section>
+    <h2>1. Sambungkan live</h2>
+    <form id="connectForm" class="row">
+      <input id="username" type="text" placeholder="username TikTok, mis. @namakamu" autocomplete="off">
+      <button id="connectBtn" type="submit">Sambungkan</button>
+      <button id="disconnectBtn" class="ghost" type="button" hidden>Putuskan</button>
+    </form>
+    <p id="status" class="status">Offline</p>
+    <p id="error" class="error" hidden></p>
+  </section>
+
+  <section>
+    <h2>2. Tampilan overlay</h2>
+    <div class="grid">
+      <label>Lebar (px)<input id="width" type="number" min="160" max="1920" step="10"></label>
+      <label>Tinggi (px)<input id="height" type="number" min="160" max="1920" step="10"></label>
+      <label>Ukuran font (px)<input id="fontSize" type="number" min="10" max="64"></label>
+      <label>Jumlah chat<input id="maxMessages" type="number" min="1" max="30"></label>
+      <label>Posisi<select id="corner">
+        <option value="bottom-left">Kiri bawah</option>
+        <option value="bottom-right">Kanan bawah</option>
+        <option value="top-left">Kiri atas</option>
+        <option value="top-right">Kanan atas</option>
+      </select></label>
+    </div>
+    <label class="check"><input id="transparentBg" type="checkbox"> Background transparan (tanpa gambar)</label>
+    <label>Background gambar (PNG/JPG/WEBP/GIF, maks 8MB)
+      <input id="background" type="file" accept="image/*">
+    </label>
+    <div class="bgrow">
+      <img id="bgPreview" alt="Preview background" hidden>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Suara (Google TTS)</h2>
+    <label class="check"><input id="tts" type="checkbox"> Bacakan chat dengan suara</label>
+    <label>Bahasa suara<select id="ttsLang">
+      <option value="id">Indonesia</option>
+      <option value="en">English</option>
+      <option value="ms">Melayu</option>
+      <option value="ja">日本語</option>
+      <option value="ko">한국어</option>
+      <option value="zh-CN">中文</option>
+      <option value="es">Español</option>
+      <option value="ar">العربية</option>
+    </select></label>
+  </section>
+
+  <section>
+    <h2>4. Overlay untuk OBS / desktop</h2>
+    <p class="hint">Di OBS: Sources → + → Browser, tempel URL ini, ukuran 1080×1920 (atau sesuai kanvas).</p>
+    <div class="urlrow">
+      <code id="overlayUrl"></code>
+      <button id="copyBtn" class="ghost" type="button">Salin</button>
+      <a id="openLink" href="/overlay" target="_blank">Buka preview</a>
+    </div>
+    <p class="hint" style="margin-top:12px">Belum live? Pakai chat contoh untuk mengatur tampilan dan TTS.</p>
+    <button id="demoBtn" class="ghost" type="button">Mulai chat contoh</button>
+    <div id="desktopBlock" class="desktop" hidden>
+      <p class="hint">Jendela overlay desktop transparan dan selalu di atas: geser dengan mouse, ubah ukuran lewat sudut kanan bawah.</p>
+      <div class="row">
+        <button id="desktopBtn" class="ghost" type="button">Tampilkan / sembunyikan overlay desktop</button>
+        <label class="check" style="margin:0"><input id="clickThrough" type="checkbox"> Klik tembus (kunci posisi)</label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let settings = null;
+
+  function fill(s) {
+    settings = s;
+    $('width').value = s.width;
+    $('height').value = s.height;
+    $('fontSize').value = s.fontSize;
+    $('maxMessages').value = s.maxMessages;
+    $('corner').value = s.corner;
+    $('tts').checked = s.tts;
+    $('ttsLang').value = s.ttsLang;
+    $('bgPreview').hidden = !s.background;
+    $('bgPreview').src = s.background || '';
+    $('transparentBg').checked = !s.background;
+  }
+
+  async function save(patch) {
+    const r = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    fill(await r.json());
+  }
+
+  for (const id of ['width', 'height', 'fontSize', 'maxMessages', 'corner', 'ttsLang']) {
+    $(id).addEventListener('change', () => {
+      const value = id === 'corner' || id === 'ttsLang' ? $(id).value : Number($(id).value);
+      save({ [id]: value });
+    });
+  }
+  $('tts').addEventListener('change', () => save({ tts: $('tts').checked }));
+
+  $('background').addEventListener('change', async () => {
+    const file = $('background').files[0];
+    if (!file) return;
+    hideError();
+    if (file.size > 8 * 1024 * 1024) return showError('Ukuran gambar maksimal 8MB.');
+    const dataUrl = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+    const r = await fetch('/api/background', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl }),
+    });
+    const data = await r.json();
+    if (!r.ok) return showError(data.error);
+    fill(data);
+    $('background').value = '';
+  });
+
+  $('transparentBg').addEventListener('change', () => {
+    if ($('transparentBg').checked) save({ background: '' });
+    else $('background').click();
+  });
+  window.addEventListener('focus', () => {
+    if (settings) fill(settings);
+  });
+
+  function showError(msg) {
+    $('error').textContent = msg;
+    $('error').hidden = false;
+  }
+  function hideError() {
+    $('error').hidden = true;
+  }
+
+  const LABEL = { offline: 'Offline', connecting: 'Menyambungkan…', connected: 'LIVE' };
+  function renderStatus(s) {
+    $('status').textContent =
+      s.state === 'connected' ? `LIVE @${s.username}` : LABEL[s.state] || s.state;
+    $('status').dataset.state = s.state;
+    $('connectBtn').hidden = s.state !== 'offline';
+    $('disconnectBtn').hidden = s.state === 'offline';
+    $('demoBtn').textContent = s.demo ? 'Hentikan chat contoh' : 'Mulai chat contoh';
+  }
+
+  $('connectForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideError();
+    const username = $('username').value.trim();
+    if (!username) return showError('Isi username TikTok dulu.');
+    $('connectBtn').disabled = true;
+    $('connectBtn').textContent = 'Menyambungkan…';
+    const r = await fetch('/api/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username }),
+    });
+    const data = await r.json();
+    $('connectBtn').disabled = false;
+    $('connectBtn').textContent = 'Sambungkan';
+    if (!r.ok) return showError(data.error);
+    renderStatus(data);
+  });
+
+  $('disconnectBtn').addEventListener('click', async () => {
+    const r = await fetch('/api/disconnect', { method: 'POST' });
+    renderStatus(await r.json());
+  });
+
+  $('demoBtn').addEventListener('click', async () => {
+    const r = await fetch('/api/demo', { method: 'POST' });
+    renderStatus(await r.json());
+  });
+
+  const overlayUrl = location.origin + '/overlay';
+  $('overlayUrl').textContent = overlayUrl;
+  $('openLink').href = overlayUrl;
+
+  $('copyBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(overlayUrl);
+      $('copyBtn').textContent = 'Tersalin!';
+      setTimeout(() => { $('copyBtn').textContent = 'Salin'; }, 1500);
+    } catch {
+      showError('Gagal menyalin, salin manual dari kotak URL.');
+    }
+  });
+
+  fetch('/api/settings').then((r) => r.json()).then(fill);
+  fetch('/api/status').then((r) => r.json()).then(renderStatus);
+
+  const es = new EventSource('/events');
+  es.onmessage = (e) => {
+    const { type, data } = JSON.parse(e.data);
+    if (type === 'status') renderStatus(data);
+    else if (type === 'settings') fill(data);
+  };
+
+  if (window.overlayApp?.isElectron) {
+    $('desktopBlock').hidden = false;
+    $('desktopBtn').addEventListener('click', () => window.overlayApp.toggleOverlay());
+    $('clickThrough').addEventListener('change', () =>
+      window.overlayApp.setClickThrough($('clickThrough').checked),
+    );
+    window.overlayApp.getClickThrough().then((v) => {
+      $('clickThrough').checked = !!v;
+    });
+  }
+</script>
+</body>
+</html>

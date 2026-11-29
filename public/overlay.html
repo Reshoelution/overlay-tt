@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlay TT</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+  }
+  #box {
+    position: fixed;
+    box-sizing: border-box;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+    border-radius: 18px;
+    background-size: cover;
+    background-position: center;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .9);
+  }
+  #box[data-corner="top-left"]    { left: 24px;  top: 24px; }
+  #box[data-corner="top-right"]   { right: 24px; top: 24px; }
+  #box[data-corner="bottom-left"] { left: 24px;  bottom: 24px; }
+  #box[data-corner="bottom-right"]{ right: 24px; bottom: 24px; }
+  .msg {
+    margin-top: 6px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    animation: in .18s ease-out;
+  }
+  .msg b { margin-right: 6px; }
+  @keyframes in {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+
+  /* Mode aplikasi desktop: isi seluruh jendela, jendela bisa digeser & di-resize */
+  body.app #box {
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100% !important;
+    height: 100% !important;
+    -webkit-app-region: drag;
+  }
+  #closeBtn, #resizeGrip { display: none; }
+  body.app #closeBtn, body.app #resizeGrip { display: block; }
+  #closeBtn {
+    position: fixed;
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, .45);
+    color: #fff;
+    font: 16px/1 "Segoe UI", sans-serif;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+  }
+  #closeBtn:hover { background: rgba(0, 0, 0, .7); }
+  #resizeGrip {
+    position: fixed;
+    right: 2px;
+    bottom: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    cursor: nwse-resize;
+    touch-action: none;
+    -webkit-app-region: no-drag;
+    background: linear-gradient(135deg, transparent 55%, rgba(255, 255, 255, .6) 55%);
+  }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<button id="closeBtn" type="button" title="Sembunyikan overlay">&times;</button>
+<div id="resizeGrip" title="Tarik untuk mengubah ukuran"></div>
+<script>
+  const box = document.getElementById('box');
+  const ttsQueue = [];
+  let settings = null;
+  let ttsBusy = false;
+
+  function apply(s) {
+    if (!s.tts) ttsQueue.length = 0;
+    settings = s;
+    box.style.width = s.width + 'px';
+    box.style.height = s.height + 'px';
+    box.style.fontSize = s.fontSize + 'px';
+    box.dataset.corner = s.corner;
+    box.style.backgroundImage = s.background ? `url("${s.background}")` : 'none';
+    trim();
+  }
+
+  function trim() {
+    const max = settings ? settings.maxMessages : 8;
+    while (box.children.length > max) box.firstElementChild.remove();
+  }
+
+  function color(name) {
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return `hsl(${h}, 85%, 72%)`;
+  }
+
+  function addChat(m) {
+    const el = document.createElement('div');
+    el.className = 'msg';
+    const name = document.createElement('b');
+    name.textContent = m.nickname || m.user;
+    name.style.color = color(m.user || '');
+    const text = document.createElement('span');
+    text.textContent = m.text;
+    el.append(name, text);
+    box.append(el);
+    trim();
+    if (settings?.tts) {
+      ttsQueue.push(m.text);
+      if (ttsQueue.length > 5) ttsQueue.shift();
+      speak();
+    }
+  }
+
+  function speak() {
+    if (ttsBusy || !ttsQueue.length || !settings) return;
+    ttsBusy = true;
+    const text = ttsQueue.shift().slice(0, 200);
+    const audio = new Audio(
+      '/api/tts?lang=' + encodeURIComponent(settings.ttsLang) +
+      '&text=' + encodeURIComponent(text)
+    );
+    let done = false;
+    const finish = (failed) => {
+      if (done) return;
+      done = true;
+      if (failed) fallbackSpeak(text);
+      ttsBusy = false;
+      setTimeout(speak, 200);
+    };
+    audio.onended = () => finish(false);
+    audio.onerror = () => finish(true);
+    audio.play().catch(() => finish(true));
+  }
+
+  function fallbackSpeak(text) {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = settings?.ttsLang || 'id';
+    speechSynthesis.speak(u);
+  }
+
+  // Mode jendela desktop (Electron): resize lewat grip, tutup = sembunyikan
+  if (new URLSearchParams(location.search).has('app') && window.overlayApp) {
+    document.body.classList.add('app');
+    const grip = document.getElementById('resizeGrip');
+    let drag = null;
+
+    grip.addEventListener('pointerdown', (e) => {
+      if (drag) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, x: e.screenX, y: e.screenY };
+      window.overlayApp.resizeStart();
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      window.overlayApp.resizeMove(e.screenX - drag.x, e.screenY - drag.y);
+    });
+    const endDrag = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      drag = null;
+      window.overlayApp.resizeEnd();
+    };
+    grip.addEventListener('pointerup', endDrag);
+    grip.addEventListener('pointercancel', endDrag);
+    grip.addEventListener('lostpointercapture', endDrag);
+
+    document.getElementById('closeBtn').addEventListener('click', () => {
+      window.overlayApp.closeOverlay();
+    });
+  }
+
+  const es = new EventSource('/events');
+  es.onmessage = (e) => {
+    const { type, data } = JSON.parse(e.data);
+    if (type === 'settings') apply(data);
+    else if (type === 'chat') addChat(data);
+  };
+</script>
+</body>
+</html>

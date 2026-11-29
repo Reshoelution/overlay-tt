@@ -1,0 +1,21 @@
+{
+  "name": "overlay-tt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js",
+    "app": "electron .",
+    "dist": "electron-packager . OverlayTT --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore=\"^/(dist|uploads|settings\\.json|test\\.js)\""
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "tiktok-live-connector": "^2.5.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.5.0"
+  }
+}
